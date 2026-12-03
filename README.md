@@ -9,7 +9,7 @@
 Нужны Python 3.10+ и Node.js 18+.
 
 ```powershell
-cd "$env:USERPROFILE\Desktop\Дашборд"
+cd "$env:USERPROFILE\Desktop\Работа\pulse"
 .\run.ps1
 ```
 
