@@ -45,7 +45,7 @@ describe('Welcome and import', () => {
     expect(screen.getByText(/Не найден подходящий парсер/i)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Подтвердить профиль/i }))
     expect(screen.getByRole('button', { name: /Активировать данные/i })).toBeDisabled()
-    expect(screen.getByText(/активация станет доступна/i)).toBeInTheDocument()
+    expect(screen.getByText(/Ни один файл не распознан/i)).toBeInTheDocument()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })

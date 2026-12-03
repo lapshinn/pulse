@@ -36,6 +36,7 @@ from app.schemas.models import (
     SleepStage,
 )
 from app.services.demo_data import DailyRecord, DemoDataset
+from app.services.mi_fitness_parser import IMPORT_SCENARIO, ImportedDataset
 
 
 DISCLAIMER = (
@@ -459,7 +460,7 @@ def _coach(readiness: MetricValue) -> Coach:
 
 
 def _quality(
-    dataset: DemoDataset,
+    dataset: DemoDataset | ImportedDataset,
     calculations: Sequence[DayCalculation],
     requested_days: int,
     selected: DayCalculation,
@@ -501,7 +502,10 @@ def _quality(
         requested_days=requested_days,
         available_days=len(calculations),
         baseline_nights=selected.baseline_nights,
-        scenario=dataset.scenario,
+        scenario=str(dataset.scenario),
+        source=(
+            IMPORT_SCENARIO if isinstance(dataset, ImportedDataset) else "demo"
+        ),
         missing_signals=missing_signals,
         warnings=warnings,
     )
@@ -510,7 +514,7 @@ def _quality(
 def build_dashboard(
     *,
     profile: Profile,
-    dataset: DemoDataset,
+    dataset: DemoDataset | ImportedDataset,
     period: int,
     selected_date: date,
 ) -> DashboardResponse:

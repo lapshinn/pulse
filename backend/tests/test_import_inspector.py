@@ -59,7 +59,7 @@ def test_import_inspection_endpoint_accepts_multipart_csv():
     payload = response.json()
     assert payload["accepted"] is True
     assert payload["recognized"][0]["category"] == "hrv"
-    assert payload["parser_available"] is False
+    assert payload["parser_available"] is True
 
 
 @pytest.mark.parametrize(

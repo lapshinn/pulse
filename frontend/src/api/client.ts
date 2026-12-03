@@ -81,7 +81,8 @@ interface RawDashboardResponse {
   }
   quality: {
     overall_coverage: number
-    scenario: DemoScenario
+    scenario: string
+    source?: string
     missing_signals: string[]
     warnings: string[]
   }
@@ -158,7 +159,7 @@ function normalizeDashboard(raw: RawDashboardResponse): DashboardResponse {
     profile: {
       ...raw.profile,
       name: 'Локальный профиль',
-      demo_scenario: raw.quality.scenario,
+      demo_scenario: raw.quality.scenario as DemoScenario,
     },
     range: {
       period: raw.range.period_days,
@@ -243,7 +244,7 @@ function normalizeDashboard(raw: RawDashboardResponse): DashboardResponse {
       coverage: raw.quality.overall_coverage,
       missing_metrics: raw.quality.missing_signals,
       warnings: raw.quality.warnings,
-      demo: true,
+      demo: raw.quality.source !== 'import',
     },
   }
 }
@@ -352,10 +353,22 @@ export function inspectImport(files: File[], onProgress?: (value: number) => voi
   })
 }
 
-export function activateImport(importId: string, profile: Partial<Profile>) {
-  return apiFetch<{ ok?: boolean }>('/imports/activate', {
+export interface ImportActivationResult {
+  source: string
+  days: number
+  start_date: string
+  end_date: string
+  skipped_rows: number
+  warnings: string[]
+}
+
+export function activateImport(files: File[], profile: Partial<Profile>) {
+  const data = new FormData()
+  files.forEach((file) => data.append('files', file, file.name))
+  data.append('profile', JSON.stringify(profile))
+  return apiFetch<ImportActivationResult>('/imports/activate', {
     method: 'POST',
-    body: JSON.stringify({ import_id: importId, profile }),
+    body: data,
   })
 }
 

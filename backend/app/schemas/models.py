@@ -63,7 +63,7 @@ class HealthResponse(StrictModel):
     status: str
     version: str
     data_active: bool
-    active_scenario: DemoScenario | None
+    active_scenario: str | None
 
 
 class MetricValue(StrictModel):
@@ -147,7 +147,8 @@ class DataQuality(StrictModel):
     requested_days: int
     available_days: int
     baseline_nights: int
-    scenario: DemoScenario
+    scenario: str
+    source: str = "demo"
     missing_signals: list[str]
     warnings: list[str]
 
@@ -200,4 +201,13 @@ class ImportInspectionReport(StrictModel):
     unknown: list[ImportFileInspection]
     errors: list[ImportInspectionError]
     totals: ImportTotals
-    parser_available: bool = False
+    parser_available: bool = True
+
+
+class ImportActivation(StrictModel):
+    source: str = "import"
+    days: int
+    start_date: date
+    end_date: date
+    skipped_rows: int = 0
+    warnings: list[str] = []

@@ -113,11 +113,11 @@ export function DataImportDialog({
   )
 
   const activate = async () => {
-    if (!inspection?.import_id || !hasParser) return
+    if (!hasParser || !files.length) return
     setBusy(true)
     setError(null)
     try {
-      await activateImport(inspection.import_id, profile)
+      await activateImport(files, profile)
       onActivated()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Не удалось активировать импорт.')
@@ -244,7 +244,7 @@ export function DataImportDialog({
               {!hasParser && (
                 <div className="inline-alert">
                   <AlertTriangle />
-                  Профиль можно проверить, но активация станет доступна после добавления адаптера реального экспорта.
+                  Ни один файл не распознан под парсер Mi Fitness — активация недоступна.
                 </div>
               )}
               <div className="privacy-note">
@@ -279,7 +279,7 @@ export function DataImportDialog({
             </button>
           )}
           {step === 3 && (
-            <button className="button button--primary" type="button" disabled={!hasParser || !inspection?.import_id || busy} onClick={activate}>
+            <button className="button button--primary" type="button" disabled={!hasParser || !files.length || busy} onClick={activate}>
               {busy && <LoaderCircle className="spin" size={17} />}
               Активировать данные
             </button>

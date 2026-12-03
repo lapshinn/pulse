@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import logging
 from datetime import date
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
+from pydantic import ValidationError
 
 from app import __version__
 from app.schemas.models import (
@@ -10,6 +11,7 @@ from app.schemas.models import (
     DemoActivateRequest,
     DemoActivation,
     HealthResponse,
+    ImportActivation,
     ImportInspectionReport,
     Profile,
 )
@@ -19,6 +21,7 @@ from app.services.import_inspector import (
     inspect_payloads,
     read_uploads,
 )
+from app.services.mi_fitness_parser import parse_mi_fitness
 from app.state import state
 
 
@@ -34,7 +37,7 @@ def health() -> HealthResponse:
         version=__version__,
         data_active=snapshot.dataset is not None,
         active_scenario=(
-            snapshot.dataset.scenario if snapshot.dataset is not None else None
+            str(snapshot.dataset.scenario) if snapshot.dataset is not None else None
         ),
     )
 
@@ -122,15 +125,61 @@ async def inspect_imports(
             await upload.close()
 
 
-@router.post("/imports/activate")
-def activate_import() -> None:
-    raise HTTPException(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        detail={
-            "code": "real_parser_unavailable",
-            "message": (
-                "Import activation is disabled until a real Mi Fitness export "
-                "has been inspected and a recognized parser is implemented."
-            ),
-        },
+@router.post("/imports/activate", response_model=ImportActivation)
+async def activate_import(
+    files: list[UploadFile] = File(
+        ..., description="Exactly one ZIP or one or more CSV files."
+    ),
+    profile: str | None = Form(
+        default=None,
+        description="Optional JSON Profile overrides applied before parsing.",
+    ),
+) -> ImportActivation:
+    try:
+        payloads = await read_uploads(files)
+    except ImportPolicyError as exc:
+        logger.warning("Rejected import code=%s message=%s", exc.code, str(exc))
+        raise HTTPException(
+            status_code=exc.status_code, detail=exc.as_detail()
+        ) from exc
+    finally:
+        for upload in files:
+            await upload.close()
+
+    if profile:
+        try:
+            overrides = Profile.model_validate_json(profile)
+        except (ValidationError, ValueError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"code": "invalid_profile", "message": str(exc)},
+            ) from exc
+        state.update_profile(overrides)
+
+    result = parse_mi_fitness(payloads, state.profile().timezone)
+    if not result.dataset.records:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "no_recognized_data",
+                "message": (
+                    "No daily records could be parsed from the recognized "
+                    "Mi Fitness files."
+                ),
+            },
+        )
+
+    dataset = state.activate_imported(result.dataset)
+    logger.info(
+        "Activated import days=%s skipped_rows=%s warnings=%s",
+        len(dataset.records),
+        result.skipped_rows,
+        len(result.warnings),
+    )
+    return ImportActivation(
+        days=len(dataset.records),
+        start_date=dataset.start_date,
+        end_date=dataset.end_date,
+        skipped_rows=result.skipped_rows,
+        warnings=list(result.warnings),
     )

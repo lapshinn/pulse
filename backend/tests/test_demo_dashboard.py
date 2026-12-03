@@ -127,7 +127,6 @@ def test_dashboard_rejects_dates_outside_active_data():
     assert response.json()["detail"]["code"] == "invalid_dashboard_range"
 
 
-def test_real_import_activation_is_explicitly_disabled():
+def test_real_import_activation_requires_files():
     response = client.post("/api/v1/imports/activate")
     assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "real_parser_unavailable"
